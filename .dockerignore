@@ -10,3 +10,4 @@
 !uv.lock
 !scripts/
 !scripts/audit_lock.py
+!scripts/requirements-audit.txt

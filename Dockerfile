@@ -1,12 +1,16 @@
 FROM ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde AS scanner
 FROM ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486 AS dependency-audit
 WORKDIR /audit
-RUN apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY scripts/requirements-audit.txt ./
+RUN python3 -m venv /audit/tools && /audit/tools/bin/python -m pip --isolated install --disable-pip-version-check --require-hashes --only-binary=:all: --no-deps -r requirements-audit.txt
 COPY --from=scanner /osv-scanner /usr/local/bin/osv-scanner
 COPY uv.lock scripts/audit_lock.py ./
 RUN python3 -I -S audit_lock.py --self-test && python3 -I -S audit_lock.py uv.lock > requirements.txt
 ARG NETH_AUDIT_RUN_ID
-RUN test -n "$NETH_AUDIT_RUN_ID" && osv-scanner scan source --no-resolve --lockfile=requirements.txt && touch /audit/passed
+RUN test -n "$NETH_AUDIT_RUN_ID" \
+ && /audit/tools/bin/pip-audit --strict --no-deps --disable-pip -r requirements.txt \
+ && osv-scanner scan source --no-resolve --lockfile=requirements.txt && touch /audit/passed
 
 FROM ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486 AS environment
 ENV DEBIAN_FRONTEND=noninteractive UV_PROJECT_ENVIRONMENT=/opt/neth/venv \
