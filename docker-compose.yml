@@ -2,6 +2,8 @@ services:
   diarization:
     build:
       context: .
+      args:
+        NETH_AUDIT_RUN_ID: ${NETH_AUDIT_RUN_ID:?Set a unique value for each build}
     image: neth-diarization:0.1.0
     env_file: .env
     environment:

@@ -1,3 +1,13 @@
+FROM ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde AS scanner
+FROM ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486 AS dependency-audit
+WORKDIR /audit
+RUN apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=scanner /osv-scanner /usr/local/bin/osv-scanner
+COPY uv.lock scripts/audit_lock.py ./
+RUN python3 -I -S audit_lock.py --self-test && python3 -I -S audit_lock.py uv.lock > requirements.txt
+ARG NETH_AUDIT_RUN_ID
+RUN test -n "$NETH_AUDIT_RUN_ID" && osv-scanner scan source --lockfile=requirements.txt && touch /audit/passed
+
 FROM ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486 AS environment
 ENV DEBIAN_FRONTEND=noninteractive UV_PROJECT_ENVIRONMENT=/opt/neth/venv \
     UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never PYTHONDONTWRITEBYTECODE=1 \
@@ -10,6 +20,7 @@ RUN curl --retry 4 --fail --silent --show-error --location 'https://files.python
  && python3 -c "from zipfile import ZipFile; from pathlib import Path; z=ZipFile('/tmp/uv.whl'); Path('/usr/local/bin/uv').write_bytes(z.read(next(n for n in z.namelist() if n.endswith('/scripts/uv'))))" \
  && chmod 0755 /usr/local/bin/uv && rm /tmp/uv.whl
 COPY pyproject.toml uv.lock ./
+COPY --from=dependency-audit /audit/passed /opt/neth/dependencies-audited
 RUN uv sync --locked --no-install-project --no-build --no-dev --no-cache
 COPY src/engine.py src/fetch_model.py ./src/
 RUN python -m src.fetch_model /opt/neth/model
