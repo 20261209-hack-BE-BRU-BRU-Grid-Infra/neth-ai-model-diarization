@@ -1,0 +1,10 @@
+*
+!src/
+!src/*.py
+!tests/
+!tests/*.py
+!licenses/
+!licenses/*
+!Dockerfile
+!pyproject.toml
+!uv.lock

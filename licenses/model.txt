@@ -1,0 +1,5 @@
+Nemotron 3 Diarization
+NVIDIA, 2026
+Model: https://huggingface.co/nvidia/Nemotron-3-Diarization
+Revision: 52a432672732425e4c19765b9fec9b5810e6f4ba
+License: OpenMDW-1.1, distributed alongside these model materials.
