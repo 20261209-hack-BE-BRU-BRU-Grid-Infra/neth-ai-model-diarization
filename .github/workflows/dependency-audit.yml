@@ -1,0 +1,67 @@
+name: Dependency and history audit
+
+'on':
+  push:
+  pull_request:
+  schedule:
+    - cron: '31 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Audit locked Python dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Extract locked public package versions
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --user 65534:65534 \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/audit_lock.py,dst=/audit_lock.py,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/uv.lock,dst=/uv.lock,readonly" \
+            python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 \
+            sh -ec 'python3 -I -S /audit_lock.py --self-test
+                    exec python3 -I -S /audit_lock.py /uv.lock' \
+            > "$RUNNER_TEMP/diarization-requirements.txt"
+          test -s "$RUNNER_TEMP/diarization-requirements.txt"
+          chmod 0444 "$RUNNER_TEMP/diarization-requirements.txt"
+
+      - name: Check locked versions against OSV
+        run: |
+          set -euo pipefail
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user 65534:65534 --env HOME=/tmp --tmpfs /tmp:rw,nosuid,nodev,noexec \
+            --mount "type=bind,src=$RUNNER_TEMP/diarization-requirements.txt,dst=/audit/requirements.txt,readonly" \
+            ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
+            scan source --no-resolve --lockfile=/audit/requirements.txt
+
+  history:
+    name: Scan all fetched Git history for secrets
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan all refs with fully redacted output
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --user "$(id -u):$(id -g)" \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec --workdir /repo \
+            --env HOME=/tmp --env GIT_CONFIG_COUNT=1 \
+            --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0=/repo \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/.git,dst=/repo/.git,readonly" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --log-opts=--all --redact=100 --no-banner --no-color /repo
