@@ -6,7 +6,7 @@ COPY --from=scanner /osv-scanner /usr/local/bin/osv-scanner
 COPY uv.lock scripts/audit_lock.py ./
 RUN python3 -I -S audit_lock.py --self-test && python3 -I -S audit_lock.py uv.lock > requirements.txt
 ARG NETH_AUDIT_RUN_ID
-RUN test -n "$NETH_AUDIT_RUN_ID" && osv-scanner scan source --lockfile=requirements.txt && touch /audit/passed
+RUN test -n "$NETH_AUDIT_RUN_ID" && osv-scanner scan source --no-resolve --lockfile=requirements.txt && touch /audit/passed
 
 FROM ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486 AS environment
 ENV DEBIAN_FRONTEND=noninteractive UV_PROJECT_ENVIRONMENT=/opt/neth/venv \
