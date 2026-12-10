@@ -15,26 +15,45 @@ jobs:
     name: Audit locked Python dependencies
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      AUDIT_PYTHON_IMAGE: python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Extract locked public package versions
+        id: lock
         run: |
           set -euo pipefail
           docker run --rm --network none --read-only --cap-drop=ALL \
             --security-opt=no-new-privileges --user 65534:65534 \
             --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/audit_lock.py,dst=/audit_lock.py,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/uv.lock,dst=/uv.lock,readonly" \
-            python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 \
+            "$AUDIT_PYTHON_IMAGE" \
             sh -ec 'python3 -I -S /audit_lock.py --self-test
                     exec python3 -I -S /audit_lock.py /uv.lock' \
             > "$RUNNER_TEMP/diarization-requirements.txt"
           test -s "$RUNNER_TEMP/diarization-requirements.txt"
           chmod 0444 "$RUNNER_TEMP/diarization-requirements.txt"
 
+      - name: Audit locked versions with PyPA pip-audit
+        run: |
+          set -euo pipefail
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user 65534:65534 --env HOME=/tmp --tmpfs /tmp:rw,nosuid,nodev,exec \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/requirements-audit.txt,dst=/audit/tools.txt,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/diarization-requirements.txt,dst=/audit/requirements.txt,readonly" \
+            "$AUDIT_PYTHON_IMAGE" sh -ec '
+              python -m venv /tmp/auditor
+              /tmp/auditor/bin/python -m pip --isolated install --disable-pip-version-check \
+                --no-deps --only-binary=:all: --require-hashes -r /audit/tools.txt
+              exec /tmp/auditor/bin/python -m pip_audit --strict --no-deps --disable-pip \
+                -r /audit/requirements.txt
+            '
+
       - name: Check locked versions against OSV
+        if: ${{ !cancelled() && steps.lock.outcome == 'success' }}
         run: |
           set -euo pipefail
           docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
