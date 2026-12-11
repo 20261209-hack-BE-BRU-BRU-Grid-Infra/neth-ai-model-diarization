@@ -16,3 +16,5 @@ models/
 *.gguf
 *.nemo
 .DS_Store
+wheels/
+*.whl

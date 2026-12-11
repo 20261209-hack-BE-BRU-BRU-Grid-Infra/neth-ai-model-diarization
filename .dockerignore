@@ -11,3 +11,7 @@
 !scripts/
 !scripts/audit_lock.py
 !scripts/requirements-audit.txt
+!build/
+!build/upstream/
+!build/upstream/Dockerfile
+!build/upstream/recover.py
