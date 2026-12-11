@@ -29,6 +29,7 @@ jobs:
           docker run --rm --network none --read-only --cap-drop=ALL \
             --security-opt=no-new-privileges --user 65534:65534 \
             --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/audit_lock.py,dst=/audit_lock.py,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/native-origins.json,dst=/native-origins.json,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/uv.lock,dst=/uv.lock,readonly" \
             "$AUDIT_PYTHON_IMAGE" \
             sh -ec 'python3 -I -S /audit_lock.py --self-test
@@ -36,6 +37,14 @@ jobs:
             > "$RUNNER_TEMP/diarization-requirements.txt"
           test -s "$RUNNER_TEMP/diarization-requirements.txt"
           chmod 0444 "$RUNNER_TEMP/diarization-requirements.txt"
+
+      - name: Check signed NeMo revision against its upstream and advisory record
+        run: |
+          set -euo pipefail
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 65534:65534 \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/native-origins.json,dst=/native-origins.json,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/audit_native.py,dst=/audit_native.py,readonly" \
+            "$AUDIT_PYTHON_IMAGE" python3 -I -S /audit_native.py upstream
 
       - name: Audit locked versions with PyPA pip-audit
         run: |

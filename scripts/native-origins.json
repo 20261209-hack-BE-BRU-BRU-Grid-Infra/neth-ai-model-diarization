@@ -1,0 +1,15 @@
+{
+  "nemo-toolkit": {
+    "version": "3.1.0+02ed29300b28",
+    "filename": "nemo_toolkit-3.1.0+02ed29300b28-py3-none-any.whl",
+    "sha256": "9e30034f94ed7b12c41ac0dddb0fab7d7d71d5179c94c8dd805f7e13635d7a03",
+    "commit": "02ed29300b280f677657cd1f4316f9b955f9255c",
+    "tree": "0e8b2ca0747988c6bfac92fa5a4a6674581f81b6"
+  },
+  "antlr4-python3-runtime": {
+    "version": "4.9.3",
+    "filename": "antlr4_python3_runtime-4.9.3-py3-none-any.whl",
+    "sha256": "993cd23e069c8b766d5ef92a95ff8a5ca8dbdc9332df94430329402d4ffa4d88",
+    "source_sha256": "f224469b4168294902bb1efa80a8bf7855f24c99aef99cbefc1bcd3cce77881b"
+  }
+}

@@ -11,6 +11,8 @@
 !scripts/
 !scripts/audit_lock.py
 !scripts/requirements-audit.txt
+!scripts/native-origins.json
+!scripts/audit_native.py
 !build/
 !build/upstream/
 !build/upstream/Dockerfile
