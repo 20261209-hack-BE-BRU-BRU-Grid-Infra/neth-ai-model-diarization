@@ -1,7 +1,7 @@
 ARG NETH_DIARIZATION_INPUT_IMAGE=gridbrusandbox26.azurecr.io/neth/artifacts/diarization-inputs@sha256:513d2fb35893182e90aceb4e6bc7653ffdb6bcb616043106bfccd5843e8f6bab
 FROM ${NETH_DIARIZATION_INPUT_IMAGE} AS upstream
 FROM ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde AS scanner
-FROM ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486 AS dependency-audit
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS dependency-audit
 WORKDIR /audit
 RUN apt-get update && apt-get install -y --no-install-recommends python3-venv ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY scripts/requirements-audit.txt ./
@@ -19,7 +19,7 @@ RUN test -n "$NETH_AUDIT_RUN_ID" \
  && /audit/tools/bin/pip-audit --strict --no-deps --disable-pip -r requirements.txt \
  && osv-scanner scan source --no-resolve --lockfile=requirements.txt && touch /audit/passed
 
-FROM ubuntu:24.04@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486 AS environment
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS environment
 ENV DEBIAN_FRONTEND=noninteractive UV_PROJECT_ENVIRONMENT=/opt/neth/venv \
     UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never PYTHONDONTWRITEBYTECODE=1 \
     HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 TRANSFORMERS_OFFLINE=1 \
